@@ -1,4 +1,5 @@
-﻿using Blackbird.Applications.Sdk.Common.Authentication;
+﻿using Apps.Github.Connections;
+using Blackbird.Applications.Sdk.Common.Authentication;
 using Blackbird.Applications.Sdk.Common.Invocation;
 using Microsoft.Extensions.Configuration;
 
@@ -15,8 +16,9 @@ namespace Tests.Github.Base
         public TestBase()
         {
             var config = new ConfigurationBuilder().AddJsonFile("appsettings.json").Build();
-            Creds = config.GetSection("ConnectionDefinition").GetChildren()
-                .Select(x => new AuthenticationCredentialsProvider(x.Key, x.Value)).ToList();
+            var connectionValues = config.GetSection("ConnectionDefinition").GetChildren()
+                .ToDictionary(x => x.Key, x => x.Value ?? string.Empty);
+            Creds = new ConnectionDefinition().CreateAuthorizationCredentialsProviders(connectionValues).ToList();
 
 
             var relativePath = config.GetSection("TestFolder").Value;

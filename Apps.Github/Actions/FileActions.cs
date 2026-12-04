@@ -92,11 +92,8 @@ public class FileActions(InvocationContext invocationContext, IFileManagementCli
         var fileContent = fileResult.Value;
 
         fileContent.Language = language;
-        fileContent.SystemReference.ContentId = contentId;
-        fileContent.SystemReference.AdminUrl = file.HtmlUrl;
-        fileContent.SystemReference.ContentName = file.Name;
-        fileContent.SystemReference.SystemName = "Github";
-        fileContent.SystemReference.SystemRef = "https://github.com/";
+        var resolvedContentId = string.IsNullOrWhiteSpace(contentId) ? file.Path : contentId;
+        fileContent.SystemReference.SetGithubFile(resolvedContentId, file.Name, file.HtmlUrl);
 
         var fileReference = await fileManagementClient.UploadAsync(fileContent.ToStream(), mimeType, file.Name);
 
@@ -177,7 +174,8 @@ public class FileActions(InvocationContext invocationContext, IFileManagementCli
             content = file.ReadString();
         }
 
-        var fileName = GetNewFileName(oldFileName, createOrUpdateRequest.NewFileName);
+        var uploadedContentName = contentResult.Success ? contentResult.Value.OriginalName : oldFileName;
+        var fileName = GetNewFileName(oldFileName, createOrUpdateRequest.NewFileName, uploadedContentName);
         var filePath = $"{createOrUpdateRequest?.FolderPath?.TrimEnd('/')}/{fileName.TrimStart('/')}".TrimStart('/');
         var url = $"/{repositoryInfo.Owner.Login}/{repositoryInfo.Name}/contents/{filePath}";
         FileUploadDto? fileUploadDto = null;
@@ -231,10 +229,10 @@ public class FileActions(InvocationContext invocationContext, IFileManagementCli
         if (transformationResult.Success)
         {
             var transformation = transformationResult.Value;
-            transformation.TargetSystemReference.ContentName = fileUploadDto.Content.Name;
-            transformation.TargetSystemReference.AdminUrl = fileUploadDto.Content.HtmlUrl;
-            transformation.TargetSystemReference.SystemName = "Github";
-            transformation.TargetSystemReference.SystemRef = "https://github.com/";
+            transformation.TargetSystemReference.SetGithubFile(
+                fileUploadDto.Content.Path,
+                fileUploadDto.Content.Name,
+                fileUploadDto.Content.HtmlUrl);
 
             if (transformationResult.WasBilingual)
             {
@@ -322,7 +320,7 @@ public class FileActions(InvocationContext invocationContext, IFileManagementCli
         });
     }
 
-    private string GetNewFileName(string oldFileName, string? newFileName)
+    private string GetNewFileName(string oldFileName, string? newFileName, string uploadedContentName)
     {
         if (newFileName is null) return oldFileName;
 
@@ -331,6 +329,6 @@ public class FileActions(InvocationContext invocationContext, IFileManagementCli
             return newFileName;
         }
 
-        return newFileName + '.' + oldFileName.Split('.').Last();
+        return newFileName + '.' + uploadedContentName.Split('.').Last();
     }
 }
